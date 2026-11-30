@@ -540,6 +540,16 @@ async function abrirFicha(id){
     else if(h.v.forma_pagamento==="fiado") fichaEventos.push({ rot:`${diaCurto(h.v.data)} compra`, valor:Number(h.v.total), t:+new Date(h.v.data) });
   });
   const eventosAte = pid => fichaEventos.slice(0, fichaEventos.findIndex(e=>e.pid===pid)+1);
+
+  /* resumo das compras em aberto: tudo que ela comprou no fiado desde a última vez que zerou a conta */
+  const res=$("#cResumo");
+  const aberto=comprasEmAberto(antes, hist);
+  if(w && deve && aberto.length){
+    res.href=linkResumoCompras(w, c, aberto); res.classList.remove("desligado"); res.textContent="Mandar resumo das compras";
+  } else {
+    res.removeAttribute("href"); res.classList.add("desligado");
+    res.textContent = !w ? "Sem WhatsApp cadastrado" : "Sem compras em aberto";
+  }
   const linhaAntes = antes>0 ? `
     <button class="hist-item" data-anterior>
       <span class="hist-ico fiado">−</span>
@@ -595,6 +605,35 @@ function linkRecibo(w, c, valor, forma, data, eventos){
     + `Seu histórico:\n${linhas.join("\n")}\n`
     + (resto>0.009 ? `*Restante: ${reais(resto)}*` : `*Tudo pago na NC Style Fitness!* 🎉`)
     + `\n\nMuito obrigada, precisando estou sempre aqui para lhe atender 🤝.`;
+  return `https://wa.me/${w}?text=${encodeURIComponent(msg)}`;
+}
+
+/* ---------- resumo de todas as compras em aberto pro WhatsApp da cliente ----------
+   Junta as compras no fiado de datas diferentes numa mensagem só. Começa da última vez
+   que ela zerou a conta, pra não mandar compra antiga que já foi paga. */
+function comprasEmAberto(antes, hist){
+  let lista=[], saldo=0;
+  if(antes>0){ lista.push({ antigas:antes }); saldo=antes; }
+  [...hist].reverse().forEach(h=>{
+    if(h.tipo==="pag"){ saldo-=Number(h.p.valor); if(saldo<=0.009){ lista=[]; saldo=Math.min(saldo,0); } }
+    else if(h.v.forma_pagamento==="fiado"){ lista.push({ v:h.v }); saldo+=Number(h.v.total); }
+  });
+  return lista;
+}
+function linkResumoCompras(w, c, aberto){
+  const blocos=[]; const porDia=new Map(); let total=0;
+  aberto.forEach(a=>{
+    if(a.antigas){ blocos.push(`Compras antigas: ${reais(a.antigas)}`); total+=a.antigas; return; }
+    const dia=diaCurto(a.v.data);
+    if(!porDia.has(dia)){ porDia.set(dia,[]); blocos.push(dia); }
+    porDia.get(dia).push(...a.v.itens_venda.map(i=>`• ${i.quantidade}x ${i.produto_nome} (${i.cor}/${i.tamanho}): ${reais(i.quantidade*i.preco_unitario)}`));
+    total+=Number(a.v.total);
+  });
+  total=Math.round(total*100)/100;
+  const restante=Math.round(Number(c.saldo)*100)/100, pago=Math.round((total-restante)*100)/100;
+  const texto=blocos.map(b=>porDia.has(b) ? `*${b}*\n${porDia.get(b).join("\n")}` : b).join("\n\n");
+  const fim = pago>0.009 ? `Total: ${reais(total)}\nJá pago: ${reais(pago)}\n*Restante: ${reais(restante)}*` : `*Total: ${reais(total)}*`;
+  const msg=`Oi, ${primeiroNome(c.nome)}! 😊\n\nAqui estão as peças que você levou na NC Style Fitness:\n\n${texto}\n\n${fim}\n\nPrecisando estou sempre aqui para lhe atender 🤝.`;
   return `https://wa.me/${w}?text=${encodeURIComponent(msg)}`;
 }
 
