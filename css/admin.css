@@ -259,6 +259,7 @@ h3.dia{font-size:.78rem;font-weight:600;color:var(--suave);text-transform:upperc
 .saldo-bloco > b{display:block;font-size:2rem;font-weight:600;margin:2px 0 6px}
 .botoes-saldo{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px}
 @media(min-width:560px){.botoes-saldo{grid-template-columns:1fr 1fr}}
+.botoes-saldo .largo{grid-column:1/-1}
 .btn.whats{background:#1F8F55;text-decoration:none}
 .btn.whats:hover{background:#18784A}
 .btn.desligado{background:var(--areia);color:var(--suave);pointer-events:none}
