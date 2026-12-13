@@ -35,7 +35,8 @@ const GRUPOS = {
   /* moda casual: separada do fitness. O site separa pela área, então o mesmo nome
      de categoria (ex.: "Calça") pode existir em mais de uma área sem misturar */
   "casual-feminino":  { nome:"Casual Feminino",
-                cats:["Vestido","Blusa","Calça","Saia","Short","Conjunto","Macaquinho","Macacão"] },
+                cats:["Vestido","Blusa","Calça","Saia","Short","Conjunto de Calça","Conjunto de Short","Conjunto de Saia",
+                       "Conjunto","Macaquinho","Macacão"] },   // "Conjunto" fica até a tia passar as peças antigas pros novos
   "casual-masculino": { nome:"Casual Masculino",
                 cats:["Camisa","Camiseta","Bermuda","Calça"] },
   praia:      { nome:"Moda Praia", foto:"img/fotos/cat-moda-praia.webp",
@@ -119,6 +120,8 @@ async function carregarProdutosDoBanco(){
 const ICONES = {
   "Conjunto de Leg":"M36 10h6q8 10 16 0h6l2 22q-16 5-32 0Z M34 38H66L69 92H56L50 58L44 92H31Z",
   "Conjunto de Short":"M36 14h6q8 10 16 0h6l2 22q-16 5-32 0Z M30 46H70L75 80H56L50 64L44 80H25Z",
+  "Conjunto de Calça":"M36 10h6q8 10 16 0h6l2 22q-16 5-32 0Z M34 38H66L69 92H56L50 58L44 92H31Z",
+  "Conjunto de Saia":"M36 12h6q8 10 16 0h6l2 22q-16 5-32 0Z M35 42H65L76 86H24Z",
   "Macaquinho":"M36 12H44Q50 22 56 12H64L66 44L74 80H54L50 62L46 80H26L34 44Z",
   "Macacão":"M37 8H44Q50 17 56 8H63L65 38L69 92H56L50 56L44 92H31L35 38Z",
   "Cropped":"M30 22L38 22Q50 36 62 22L70 22L74 62Q50 70 26 62Z",
