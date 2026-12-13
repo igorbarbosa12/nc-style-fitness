@@ -155,13 +155,15 @@ async function carregarResumoGeral(){
   if(!$("#rsMes").value) $("#rsMes").value=hojeISO().slice(0,7);
   const mes=$("#rsMes").value, seis=limitesMes(mes,5), um=limitesMes(mes);
   $("#rsKpis").innerHTML=`<p class="vazio">Carregando...</p>`;
-  const [mv, vd, cl]=await Promise.all([
+  const [mv, vd, cl, it]=await Promise.all([
     sb.from("movimentacoes").select("tipo,valor,categoria,data").gte("data",seis.ini).lt("data",seis.fim),
     sb.from("vendas").select("total,forma_pagamento,itens_venda(produto_nome,quantidade,preco_unitario,custo_unitario)").gte("data",um.iniTS).lt("data",um.fimTS),
-    carregarClientes().then(()=>null).catch(e=>e)
+    carregarClientes().then(()=>null).catch(e=>e),
+    carregarItensVendidos()
   ]);
-  const erro=mv.error||vd.error||cl;
-  if(erro){ $("#rsKpis").innerHTML=`<p class="vazio">Erro ao carregar: ${esc(erro.message)}</p>`; return; }
+  const erro=mv.error||vd.error||cl||it.error;
+  if(erro){ $("#rsKpis").innerHTML=`<p class="vazio">Erro ao carregar: ${esc(erro.message)}</p>`; $("#rsBalanco").innerHTML=""; return; }
+  itensVendidos=it.data; renderBalanco();
 
   /* meses do gráfico */
   const [y,m]=mes.split("-").map(Number);
@@ -246,6 +248,52 @@ async function carregarResumoGeral(){
   $("#rsAtencao").innerHTML = itens.length ? itens.join("") : `<p class="dica">Tudo em ordem: nada esgotado e ninguém devendo. 🎉</p>`;
 }
 $("#rsMes").addEventListener("change",carregarResumoGeral);
+
+/* ---------- balanço geral: estoque de hoje + tudo que já foi vendido no painel ---------- */
+let itensVendidos=null;
+/* todas as peças vendidas desde o começo (de 1000 em 1000, que é o máximo por pedido) */
+async function carregarItensVendidos(){
+  const PASSO=1000; let tudo=[];
+  for(let de=0;;de+=PASSO){
+    const { data, error }=await sb.from("itens_venda").select("quantidade,preco_unitario,custo_unitario").order("id").range(de, de+PASSO-1);
+    if(error) return { data:null, error };
+    tudo=tudo.concat(data);
+    if(data.length<PASSO) return { data:tudo, error:null };
+  }
+}
+function renderBalanco(){
+  const alvo=$("#rsBalanco");
+  if(!alvo || !itensVendidos) return;
+  if(!produtos.length){ alvo.innerHTML=`<p class="vazio">Carregando...</p>`; return; }
+  const r2=v=>Math.round(v*100)/100;
+  /* estoque: cada cor/tamanho com peça, pelo preço daquele tamanho (ou o do produto) */
+  const e={ pecas:0, venda:0, custo:0, vendaComCusto:0, semCusto:0 };
+  produtos.forEach(p=>(p.variacoes||[]).forEach(v=>{
+    const q=Number(v.estoque)||0; if(q<=0) return;
+    const preco=Number(v.preco ?? p.preco)||0;
+    e.pecas+=q; e.venda+=q*preco;
+    if(v.custo!=null){ e.custo+=q*v.custo; e.vendaComCusto+=q*preco; } else e.semCusto+=q;
+  }));
+  /* vendidas: preço e custo gravados na hora da venda */
+  const s={ pecas:0, venda:0, custo:0, vendaComCusto:0, semCusto:0 };
+  itensVendidos.forEach(i=>{
+    const q=Number(i.quantidade)||0, preco=Number(i.preco_unitario)||0;
+    s.pecas+=q; s.venda+=q*preco;
+    if(i.custo_unitario!=null){ s.custo+=q*i.custo_unitario; s.vendaComCusto+=q*preco; } else s.semCusto+=q;
+  });
+  const lucroE=r2(e.vendaComCusto-e.custo), lucroS=r2(s.vendaComCusto-s.custo);
+  const pc=n=>`${n.toLocaleString("pt-BR")} ${n===1?"peça":"peças"}`;
+  const valor=v=>`<b class="${v<-0.009?"neg":""}">${v<-0.009?"− ":""}${reais(Math.abs(v))}</b>`;
+  const bloco=(tit,n,linhas,cls="")=>`<div class="bl-bloco ${cls}"><h3>${tit}<small>${pc(n)}</small></h3>${
+    linhas.map(([rot,v,l])=>`<div class="bl-linha${l?" lucro":""}"><span>${rot}</span>${valor(v)}</div>`).join("")}</div>`;
+  const sem=e.semCusto+s.semCusto;
+  alvo.innerHTML =
+      bloco("No estoque", e.pecas, [["Custo (o que você pagou)", r2(e.custo)], ["Vai entrar vendendo tudo", r2(e.venda)], ["Lucro", lucroE, 1]], "destaque")
+    + bloco("Já vendido", s.pecas, [["Custo (o que você pagou)", r2(s.custo)], ["Vendeu por", r2(s.venda)], ["Lucro", lucroS, 1]])
+    + bloco("Tudo junto", e.pecas+s.pecas, [["Total investido", r2(e.custo+s.custo)], ["Vendido + a vender", r2(e.venda+s.venda)], ["Lucro se vender tudo", r2(lucroE+lucroS), 1]])
+    + (sem ? `<p class="aviso-custo">⚠️ ${sem===1?"1 peça está":`${pc(sem)} estão`} sem custo cadastrado: ${sem===1?"entra":"entram"} no valor de venda, mas ${sem===1?"fica":"ficam"} fora do custo e do lucro.</p>` : "")
+    + `<p class="dica">Lucro antes dos gastos (frete, anúncio, embalagem). Venda no fiado conta como vendida, mesmo que a cliente ainda não tenha pago.</p>`;
+}
 $("#rsAtencao").addEventListener("click",e=>{
   const a=e.target.closest("[data-ir-aba]"), f=e.target.closest("[data-ficha]");
   if(a){ $("#fStatus").value = a.dataset.filtro!=null ? a.dataset.filtro : a.textContent.includes("Esgotado")?"esgotados":"baixo"; renderLista(); location.hash="produtos"; }

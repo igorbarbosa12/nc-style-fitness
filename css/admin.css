@@ -383,3 +383,20 @@ body{overflow-x:clip}
 /* valores grandes (ex.: R$ 12.345,67) diminuem um pouco em vez de vazar do cartão */
 .resumo > div{container-type:inline-size}
 .resumo b{font-size:min(1.35rem,14cqi)}
+
+/* balanço geral (aba Resumo) */
+.balanco{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+@media(min-width:800px){.balanco{grid-template-columns:repeat(3,1fr)}}
+.bl-bloco{border:1px solid var(--linha);border-radius:12px;padding:12px 14px}
+.bl-bloco.destaque{background:var(--rose-claro);border-color:transparent}
+.bl-bloco h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;font-size:.95rem;font-weight:600}
+.bl-bloco h3 small{color:var(--suave);font-weight:500;font-size:.8rem}
+.bl-linha{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;font-size:.88rem}
+.bl-linha span{color:var(--suave)}
+.bl-linha b{font-weight:600;white-space:nowrap}
+.bl-linha.lucro{border-top:1px solid var(--linha);margin-top:4px;padding-top:8px}
+.bl-linha.lucro b{color:var(--ok)}
+.bl-linha.lucro b.neg{color:var(--perigo)}
+@media(min-width:800px){.bl-linha{flex-direction:column;align-items:flex-start;gap:0}.bl-linha b{font-size:1.05rem}}
+.balanco>.dica,.balanco>.aviso-custo{grid-column:1/-1;margin:0}
+.balanco>.aviso-custo{color:var(--alerta);font-weight:500;font-size:.85rem}

@@ -133,6 +133,7 @@ async function carregarProdutos(){
   const custo=Object.fromEntries((c.data||[]).map(x=>[x.variacao_id,Number(x.custo)]));
   data.forEach(p=>(p.variacoes||[]).forEach(v=>{ v.custo = custo[v.id] ?? null; }));
   produtos=data; renderResumo(); renderLista();
+  if(typeof renderBalanco==="function") renderBalanco();   // financeiro.js
 }
 function renderResumo(){
   const ativos=produtos.filter(p=>p.ativo).length;
