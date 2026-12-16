@@ -390,7 +390,8 @@ function mostrarPasso(n){
 $("#pVoltar").onclick=()=>{ mostrarPasso(1); renderListaPecas(); };
 function renderListaPecas(){
   const q=$("#pBusca").value.trim().toLowerCase();
-  const l=produtos.filter(p=>!q || p.nome.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q))
+  const l=produtos.filter(p=>(p.variacoes||[]).some(v=>v.estoque>0))   // esgotado não aparece pra vender
+    .filter(p=>!q || p.nome.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q))
     .sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
   if(!produtos.length){ $("#pLista").innerHTML=`<p class="vazio">Nenhum produto cadastrado ainda.</p>`; return; }
   $("#pLista").innerHTML = l.length ? l.map(p=>{
@@ -398,7 +399,7 @@ function renderListaPecas(){
     return `<button type="button" class="linha-peca" data-p="${p.id}" ${disp?"":"disabled"}>
       <div class="thumb">${p.fotos[0]?`<img src="${esc(p.fotos[0])}" alt="" loading="lazy">`:esc(p.nome[0])}</div>
       <div><div class="nome">${esc(p.nome)}</div><small>${esc(p.categoria)}${p.ativo?"":" · escondido no site"}</small></div>
-      <small class="dir">${disp?`${disp} em estoque`:"Esgotado"}</small>
+      <small class="dir">${disp?`${disp} em estoque`:"Tudo já está nessa venda"}</small>
     </button>`;
   }).join("") : `<p class="vazio">Nenhum produto com esse nome.</p>`;
 }

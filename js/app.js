@@ -44,6 +44,8 @@ function fotosDaCor(p, cor){
   return daCor.length ? [...daCor, ...gerais] : (gerais.length ? gerais : todas);
 }
 const esgotado = (p,cor,tam) => (p.esgotado||[]).includes(cor+"|"+tam);
+/* tamanhos que ainda têm nessa cor (os que acabaram não aparecem) */
+const tamsDaCor = (p,cor) => p.tams.filter(t => !esgotado(p, cor, t));
 const grupoDe = p => GRUPOS[p.grupo] ? p.grupo : Object.keys(GRUPOS).find(k => GRUPOS[k].cats.includes(p.cat));
 
 /* ---------- card de produto ---------- */
@@ -295,7 +297,7 @@ function renderPagina(id, corPedida){
   const corLivre = p.cores.find(c => c[0] === corPedida)
     || p.cores.find(c => p.tams.some(t => !esgotado(p, c[0], t))) || p.cores[0];
   sel = { p, cor: corLivre, tam: null, qtd: 1 };
-  if(p.tams.length === 1 && !esgotado(p, corLivre[0], p.tams[0])) sel.tam = p.tams[0];
+  if(tamsDaCor(p, corLivre[0]).length === 1) sel.tam = tamsDaCor(p, corLivre[0])[0];
 
   $("#pCat").textContent = p.cat;
   $("#pNome").textContent = p.nome;
@@ -375,13 +377,10 @@ function renderOpcoes(){
   $("#pCorNome").textContent = cor[0];
   $("#pCores").innerHTML = p.cores.map((c,i) =>
     `<button class="cor" data-i="${i}" style="background:${esc(bolinha(c[1]))}" aria-label="${esc(c[0])}" aria-pressed="${c === cor}"></button>`).join("");
-  $("#pTams").innerHTML = p.tams.map(t => {
-    const fora = esgotado(p, cor[0], t);
-    return `<button class="tam" data-t="${esc(t)}" aria-pressed="${t === tam}"${fora ? ` disabled aria-label="${esc(t)}, esgotado"` : ""}>${esc(t)}</button>`;
-  }).join("");
-  const fora = p.tams.filter(t => esgotado(p, cor[0], t)), tudoFora = fora.length === p.tams.length;
-  $("#pTamNota").textContent = tudoFora ? "Esgotado nessa cor. Chama no WhatsApp pra saber quando chega."
-    : fora.length ? `${fora.join(", ")} ${fora.length > 1 ? "esgotados" : "esgotado"} nessa cor.` : "";
+  const livres = tamsDaCor(p, cor[0]), tudoFora = !livres.length;
+  $("#pTams").innerHTML = livres.map(t =>
+    `<button class="tam" data-t="${esc(t)}" aria-pressed="${t === tam}">${esc(t)}</button>`).join("");
+  $("#pTamNota").textContent = tudoFora ? "Chama no WhatsApp pra saber quando chega." : "";
   $("#pQtd").textContent = qtd;
   $("#adicionar").disabled = tudoFora;
   $("#ppFixoNome").textContent = p.nome;
@@ -395,7 +394,7 @@ $("#pCores").addEventListener("click", e => {
   const b = e.target.closest("[data-i]"); if(!b) return;
   sel.cor = sel.p.cores[+b.dataset.i];
   if(sel.tam && esgotado(sel.p, sel.cor[0], sel.tam)) sel.tam = null;
-  if(!sel.tam && sel.p.tams.length === 1 && !esgotado(sel.p, sel.cor[0], sel.p.tams[0])) sel.tam = sel.p.tams[0];
+  if(!sel.tam && tamsDaCor(sel.p, sel.cor[0]).length === 1) sel.tam = tamsDaCor(sel.p, sel.cor[0])[0];
   renderGaleria(); renderOpcoes();
 });
 $("#pTams").addEventListener("click", e => {
@@ -451,18 +450,17 @@ function renderRapida(){
   $("#rCorNome").textContent = cor[0];
   $("#rCores").innerHTML = p.cores.map((c,i) =>
     `<button class="cor" data-i="${i}" style="background:${esc(bolinha(c[1]))}" aria-label="${esc(c[0])}" aria-pressed="${c === cor}"></button>`).join("");
-  $("#rTams").innerHTML = p.tams.map(t => {
-    const fora = esgotado(p, cor[0], t);
-    return `<button class="tam" data-t="${esc(t)}" aria-pressed="${t === tam}"${fora ? ` disabled aria-label="${esc(t)}, esgotado"` : ""}>${esc(t)}</button>`;
-  }).join("");
-  const fora = p.tams.filter(t => esgotado(p, cor[0], t)), tudoFora = fora.length === p.tams.length;
-  $("#rTamNota").textContent = tudoFora ? "Esgotado nessa cor." : fora.length ? `${fora.join(", ")} ${fora.length > 1 ? "esgotados" : "esgotado"} nessa cor.` : "";
+  const livres = tamsDaCor(p, cor[0]), tudoFora = !livres.length;
+  $("#rTams").innerHTML = livres.map(t =>
+    `<button class="tam" data-t="${esc(t)}" aria-pressed="${t === tam}">${esc(t)}</button>`).join("");
+  $("#rTamNota").textContent = "";
   $("#rAdicionar").disabled = tudoFora;
 }
 $("#rCores").addEventListener("click", e => {
   const b = e.target.closest("[data-i]"); if(!b) return;
   rap.cor = rap.p.cores[+b.dataset.i];
   if(rap.tam && esgotado(rap.p, rap.cor[0], rap.tam)) rap.tam = null;
+  if(!rap.tam && tamsDaCor(rap.p, rap.cor[0]).length === 1) rap.tam = tamsDaCor(rap.p, rap.cor[0])[0];
   renderRapida();
 });
 $("#rTams").addEventListener("click", e => {
@@ -712,8 +710,11 @@ async function iniciarLoja(){
     $("#secNovos").hidden = true;
   }
   if(carregado){
-    // tira da sacola o que saiu do site e atualiza preços e nomes
-    sacola = sacola.filter(i => PRODUTOS.some(p => p.id === i.id)).map(i => {
+    // tira da sacola o que saiu do site ou acabou (cor/tamanho) e atualiza preços e nomes
+    sacola = sacola.filter(i => {
+      const p = PRODUTOS.find(x => x.id === i.id);
+      return p && p.cores.some(c => c[0] === i.cor) && p.tams.includes(i.tam) && !esgotado(p, i.cor, i.tam);
+    }).map(i => {
       const p = PRODUTOS.find(x => x.id === i.id);
       return { ...i, nome: p.nome, preco: precoDe(p, i.tam) ?? i.preco };
     });

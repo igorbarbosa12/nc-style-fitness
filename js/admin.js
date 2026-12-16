@@ -158,19 +158,25 @@ function renderLista(){
   if(g) l=l.filter(p=>p.grupo===g);
   if(st==="ativos") l=l.filter(p=>p.ativo);
   if(st==="inativos") l=l.filter(p=>!p.ativo);
-  if(st==="esgotados") l=l.filter(p=>estoqueTotal(p)===0);
+  /* esgotado fica guardado (pra repor), mas só aparece no filtro "Esgotados" */
+  const escondidos = st==="esgotados" ? 0 : l.filter(p=>estoqueTotal(p)===0).length;
+  l = st==="esgotados" ? l.filter(p=>estoqueTotal(p)===0) : l.filter(p=>estoqueTotal(p)>0);
   if(st==="baixo") l=l.filter(p=>(p.variacoes||[]).some(v=>v.estoque<=ESTOQUE_BAIXO));
   if(st==="semcusto") l=l.filter(p=>(p.variacoes||[]).some(v=>v.custo==null));
   if(!produtos.length){ $("#lista").innerHTML=`<p class="vazio">Nenhum produto ainda. Toque em "+ Novo produto" pra cadastrar o primeiro.</p>`; return; }
-  if(!l.length){ $("#lista").innerHTML=`<p class="vazio">Nenhum produto com esse filtro.</p>`; return; }
-  $("#lista").innerHTML=l.map(p=>`
+  const nota = escondidos ? `<p class="nota-esgotados">${escondidos} ${escondidos===1?"produto esgotado não aparece":"produtos esgotados não aparecem"} aqui. <button type="button" class="link" data-ver-esgotados>Ver esgotados</button></p>` : "";
+  if(!l.length){ $("#lista").innerHTML=`<p class="vazio">Nenhum produto com esse filtro.</p>`+nota; return; }
+  $("#lista").innerHTML=nota+l.map(p=>`
     <button class="linha" data-id="${p.id}">
       <div class="thumb">${p.fotos[0]?`<img src="${esc(p.fotos[0])}" alt="" loading="lazy">`:esc(p.nome[0])}</div>
       <div><div class="nome">${esc(p.nome)}</div><small>${esc(p.categoria)}</small>${seloEstoque(p)}</div>
       <div class="dir">${reais(p.preco)}</div>
     </button>`).join("");
 }
-$("#lista").addEventListener("click",e=>{ const b=e.target.closest("[data-id]"); if(b) abrirEditor(produtos.find(p=>p.id==b.dataset.id)); });
+$("#lista").addEventListener("click",e=>{
+  if(e.target.closest("[data-ver-esgotados]")){ $("#fStatus").value="esgotados"; renderLista(); return; }
+  const b=e.target.closest("[data-id]"); if(b) abrirEditor(produtos.find(p=>p.id==b.dataset.id));
+});
 ["#busca","#fGrupo","#fStatus"].forEach(s=>$(s).addEventListener("input",renderLista));
 $("#fGrupo").innerHTML+=Object.entries(GRUPOS).map(([k,v])=>`<option value="${k}">${v.nome}</option>`).join("");
 $("#novoProduto").onclick=()=>abrirEditor(null);
