@@ -93,16 +93,21 @@ async function carregarProdutosDoBanco(){
     .order("criado_em", { ascending:false });
   if(error) throw error;
 
-  PRODUTOS = data.filter(p => p.variacoes.length).map(p => {
-    const cores = [], tams = [], esgotado = [], precos = {};
+  /* O que acabou não aparece no site: peça sem nenhuma unidade sai da lista, e cor ou
+     tamanho que acabou some da peça. No painel tudo continua guardado pra repor depois. */
+  PRODUTOS = data.map(p => {
+    const cores = [], tams = [], esgotado = [], precos = {}, livre = new Set();
     let total = 0;
     p.variacoes.sort((a,b) => a.id - b.id).forEach(v => {
+      if(v.estoque <= 0) return;
       if(!cores.some(c => c[0] === v.cor)) cores.push([v.cor, v.cor_hex]);
       if(!tams.includes(v.tamanho)) tams.push(v.tamanho);
-      if(v.estoque <= 0) esgotado.push(v.cor + "|" + v.tamanho);
       if(v.preco != null) precos[v.tamanho] = Number(v.preco);
-      total += Math.max(0, v.estoque);
+      livre.add(v.cor + "|" + v.tamanho);
+      total += v.estoque;
     });
+    /* tamanho que ainda tem em outra cor, mas acabou nessa */
+    cores.forEach(([c]) => tams.forEach(t => { if(!livre.has(c + "|" + t)) esgotado.push(c + "|" + t); }));
     return {
       id: p.id, nome: p.nome, descricao: p.descricao || "", cat: p.categoria, grupo: p.grupo,
       preco: Number(p.preco), precoAntigo: p.preco_antigo ? Number(p.preco_antigo) : null,
@@ -113,7 +118,7 @@ async function carregarProdutosDoBanco(){
       semEstoque: total === 0,
       poucas: total > 0 && total <= POUCAS_PECAS
     };
-  });
+  }).filter(p => !p.semEstoque);
 }
 
 /* Desenhos provisórios por categoria (aparecem só em produto sem foto) */

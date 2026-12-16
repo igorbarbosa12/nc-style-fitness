@@ -400,3 +400,6 @@ body{overflow-x:clip}
 @media(min-width:800px){.bl-linha{flex-direction:column;align-items:flex-start;gap:0}.bl-linha b{font-size:1.05rem}}
 .balanco>.dica,.balanco>.aviso-custo{grid-column:1/-1;margin:0}
 .balanco>.aviso-custo{color:var(--alerta);font-weight:500;font-size:.85rem}
+/* aviso de esgotados guardados (aba Produtos) */
+.nota-esgotados{grid-column:1/-1;margin:0 0 10px;padding:0 2px;font-size:.85rem;color:var(--suave)}
+.nota-esgotados .link{background:none;border:0;padding:0 0 0 4px;font:inherit;font-weight:600;color:var(--rose-escuro);text-decoration:underline;cursor:pointer}
